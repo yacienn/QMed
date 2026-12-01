@@ -1,24 +1,15 @@
 import type { Request, Response } from "express";
 import { getLeaderboard } from "../service/GameResult_service.js";
+import { leaderboardQuerySchema } from "../application/schemas/security.js";
 
-const DEFAULT_LEADERBOARD_LIMIT = 15;
-const MAX_LEADERBOARD_LIMIT = 100;
-
-export const getLeaderboardHandler = async (
-  req: Request,
-  res: Response
-): Promise<void> => {
+export const getLeaderboardHandler = async (req: Request, res: Response): Promise<void> => {
+  const parsed = leaderboardQuerySchema.safeParse(req.query);
+  if (!parsed.success) { res.status(400).json({ message: "Invalid limit; expected an integer from 1 to 100" }); return; }
   try {
-    const rawLimit = Number(req.query.limit);
-    const limit =
-      Number.isFinite(rawLimit) && rawLimit > 0
-        ? Math.min(Math.trunc(rawLimit), MAX_LEADERBOARD_LIMIT)
-        : DEFAULT_LEADERBOARD_LIMIT;
-
-    const leaderboard = await getLeaderboard(limit);
+    const leaderboard = await getLeaderboard(parsed.data.limit);
     res.status(200).json({ leaderboard });
-  } catch (e) {
-    const message = e instanceof Error ? e.message : "Unknown error";
-    res.status(500).json({ message });
+  } catch (error) {
+    console.error("Leaderboard query failed", error);
+    res.status(500).json({ message: "Internal server error" });
   }
 };

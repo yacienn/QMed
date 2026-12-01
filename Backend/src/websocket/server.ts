@@ -30,6 +30,7 @@ import {
 } from "./roomManager.js";
 import { saveGameResults } from "../service/GameResult_service.js";
 import { getAvailableSubjects, toPublicQuestion } from "../service/Question_service.js";
+import { clientMessageSchema } from "../application/schemas/security.js";
 
 dotenv.config();
 
@@ -122,6 +123,8 @@ function scheduleQuestionTimer(room: Room): void {
 export function setupWebSocket(wss: WebSocketServer): void {
   wss.on("connection", (client: AuthenticatedWebSocket) => {
     const secret = process.env.JWT_SECRET;
+    let messageWindowStarted = Date.now();
+    let messagesInWindow = 0;
 
     // ── disconnect ──────────────────────────────────────────────────────────
     client.on("close", () => {
@@ -150,13 +153,15 @@ export function setupWebSocket(wss: WebSocketServer): void {
 
     // ── message ─────────────────────────────────────────────────────────────
     client.on("message", (message: RawData) => {
-      let data: ClientMessage;
-      try {
-        data = JSON.parse(message.toString());
-      } catch (err) {
-        console.error("Invalid JSON received:", err);
-        return;
-      }
+      const now = Date.now();
+      if (now - messageWindowStarted >= 10_000) { messageWindowStarted = now; messagesInWindow = 0; }
+      if (++messagesInWindow > 60) { client.close(1008, "Rate limit exceeded"); return; }
+      let raw: unknown;
+      try { raw = JSON.parse(message.toString()); }
+      catch { client.close(1007, "Invalid JSON"); return; }
+      const parsed = clientMessageSchema.safeParse(raw);
+      if (!parsed.success) { sendError(client, "Invalid message"); return; }
+      const data = parsed.data as ClientMessage;
 
       if (data.type !== Types.AUTH && !client.user) {
         client.close();
@@ -173,13 +178,12 @@ export function setupWebSocket(wss: WebSocketServer): void {
             return;
           }
           try {
-            const decoded = jwt.verify(token, secret);
-            if (typeof decoded === "string") throw new Error("Unexpected token payload shape");
+            const decoded = jwt.verify(token, secret, { algorithms: ["HS256"], issuer: "quiz-api", audience: "quiz-client" });
+            if (typeof decoded === "string" || typeof decoded.id !== "number" || typeof decoded.userName !== "string") throw new Error("Invalid claims");
             client.user = decoded as JwtPayload;
             console.log(`Client authenticated: ${client.user?.userName ?? "unknown"}`);
           } catch (err) {
-            const msg = err instanceof Error ? err.message : "Authentication failed";
-            client.send(JSON.stringify({ type: Types.AUTH_FAILED, message: msg }));
+            client.send(JSON.stringify({ type: Types.AUTH_FAILED, message: "Authentication failed" }));
             client.close();
           }
           break;
@@ -519,3 +523,4 @@ function broadcastToRoom(room: Room, payload: unknown): void {
     }
   });
 }
+

@@ -1,44 +1,20 @@
 import jwt from "jsonwebtoken";
-import dotenv from "dotenv";
 import type { Request, Response, NextFunction } from "express";
-import type { JwtPayload } from "../models/User.js"; 
+import type { JwtPayload } from "../models/User.js";
 
-dotenv.config();
-
-const secret = process.env.JWT_SECRET as string;
-
-export const authentication = (
-  req: Request,
-  res: Response,
-  next: NextFunction
-): void => {
-  const header = req.headers.authorization;
-  if (!header) {
-    res.status(400).json({
-      message: "No token",
-    });
-    return;
-  }
-  const token = header.split(" ")[1];
-  if (!token) {
-    res.status(400).json({
-      message: "No token",
-    });
+const secret = process.env.JWT_SECRET;
+export const authentication = (req: Request, res: Response, next: NextFunction): void => {
+  const [scheme, token, ...extra] = (req.headers.authorization ?? "").split(" ");
+  if (!secret || scheme !== "Bearer" || !token || extra.length) {
+    res.status(401).json({ message: "Unauthorized" });
     return;
   }
   try {
-    const decoded = jwt.verify(token, secret);
-   
-    if (typeof decoded === "string") {
-      throw new Error("Unexpected token payload shape");
-    }
+    const decoded = jwt.verify(token, secret, { algorithms: ["HS256"], issuer: "quiz-api", audience: "quiz-client" });
+    if (typeof decoded === "string" || typeof decoded.id !== "number" || typeof decoded.userName !== "string") throw new Error("Invalid claims");
     req.user = decoded as JwtPayload;
     next();
-  } catch (e) {
-    const message = e instanceof Error ? e.message : "Unknown error";
-    
-    res.status(401).json({
-      message,
-    });
+  } catch {
+    res.status(401).json({ message: "Unauthorized" });
   }
 };

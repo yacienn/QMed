@@ -4,7 +4,7 @@ import type { JwtPayload } from './User.js';
 
 export interface WebSocketMessage {
     type: Types;
-    userName: string;
+    userName?: string;
     message?: string;
     roomId?: string;
     token?: string | undefined;
