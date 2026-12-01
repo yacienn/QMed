@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:quiz/core/model/player.dart';
+import 'package:quiz/feature/lobby/domain/entities/player.dart';
 import 'package:quiz/core/theme/app_theme.dart';
 
 class PlayerTile extends StatelessWidget {

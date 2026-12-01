@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:quiz/core/model/chat_message.dart';
+import 'package:quiz/feature/lobby/domain/entities/chat_message.dart';
 import 'package:quiz/core/theme/app_theme.dart';
-import 'package:quiz/feature/home/controller/webSocket_vm.dart';
+import 'package:quiz/feature/home/presentation/controllers/websocket_vm.dart';
 
 /// Opens the room chat as a modal bottom sheet. Purely in-memory on the
 /// server — there's no chat history once the room itself is gone.
